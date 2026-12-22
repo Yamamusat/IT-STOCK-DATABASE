@@ -5,10 +5,6 @@ IT Stock Manager — Minimal UI refresh
 2. เปิดโฟลเดอร์ it-stock-manager-minimal
 3. เปิด index.html ผ่านเบราว์เซอร์ หรือใช้ Live Server ใน VS Code
 
-บัญชีทดลอง:
-Username: admin
-Password: 1234
-
 หมายเหตุ:
 - ระบบนี้เป็น Front-end demo ใช้ Local Storage และ Session Storage
 - Login แบบ admin/1234 เป็นเพียงตัวอย่าง ไม่ใช่ระบบยืนยันตัวตนที่ปลอดภัยสำหรับใช้งานจริง
