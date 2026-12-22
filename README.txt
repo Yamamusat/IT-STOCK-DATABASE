@@ -1,3 +1,5 @@
+https://yamamusat.github.io/IT-STOCK-DATABASE/
+
 IT Stock Manager — Minimal UI refresh
 
 วิธีใช้งาน:
