@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#f5f7fb">
+  <title>IT Stock Manager</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- LOGIN -->
+  <section class="login-screen" id="loginScreen">
+    <div class="login-card">
+      <div class="login-brand"><span class="brand-mark"><i class="bi bi-cpu-fill"></i></span><div><b>IT STOCK</b><small>INVENTORY MANAGEMENT</small></div></div>
+      <div class="login-copy"><span class="eyebrow">WELCOME BACK</span><h1>เข้าสู่ระบบจัดการคลังสินค้า</h1><p>จัดการอุปกรณ์ไอทีของคุณได้จากที่เดียว</p></div>
+      <form id="loginForm">
+        <label for="loginUser">ชื่อผู้ใช้งาน</label>
+        <div class="field-with-icon"><i class="bi bi-person"></i><input id="loginUser" autocomplete="username" required placeholder="กรอกชื่อผู้ใช้งาน"></div>
+        <label for="loginPassword">รหัสผ่าน</label>
+        <div class="field-with-icon"><i class="bi bi-lock"></i><input id="loginPassword" type="password" autocomplete="current-password" required placeholder="กรอกรหัสผ่าน"></div>
+        <p class="login-error" id="loginError" role="alert"></p>
+        <button class="btn btn-primary login-submit" type="submit">เข้าสู่ระบบ <i class="bi bi-arrow-right"></i></button>
+      </form>
+      <p class="demo-hint"><i class="bi bi-info-circle"></i> บัญชีทดลอง: <b>admin</b> / <b>1234</b></p>
+    </div>
+    <div class="login-side">
+      <div class="login-side-content"><span class="eyebrow">SMART INVENTORY</span><h2>จัดการสต็อก<br>ให้เป็นเรื่องง่าย</h2><p>ติดตามสินค้า ตรวจสอบจำนวนคงเหลือ และดูประวัติการเคลื่อนไหวได้ในหน้าจอเดียว</p><div class="login-illustration"><i class="bi bi-box-seam"></i><i class="bi bi-cpu"></i><i class="bi bi-hdd-stack"></i><i class="bi bi-router"></i></div></div>
+      <span class="login-side-footer">IT STOCK MANAGER · 2026</span>
+    </div>
+  </section>
+
+  <!-- APPLICATION -->
+  <div class="app-shell hidden" id="appShell">
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="#" aria-label="IT Stock Manager">
+        <span class="brand-mark"><i class="bi bi-cpu-fill"></i></span>
+        <span class="brand-name"><b>IT STOCK</b><small>INVENTORY SYSTEM</small></span>
+      </a>
+      <p class="menu-label">เมนูหลัก</p>
+      <nav class="side-nav">
+        <button class="nav-link active" data-page="dashboard"><i class="bi bi-grid-1x2"></i><span>ภาพรวม</span></button>
+        <button class="nav-link" data-page="products"><i class="bi bi-box-seam"></i><span>จัดการสินค้า</span></button>
+        <button class="nav-link" data-page="movements"><i class="bi bi-arrow-left-right"></i><span>รับเข้า / เบิกออก</span></button>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="storage-status"><span class="status-dot"></span><div><b>Local Storage</b><small>บันทึกข้อมูลในเบราว์เซอร์</small></div></div>
+        <button class="logout-link" id="logoutBtn"><i class="bi bi-box-arrow-left"></i> ออกจากระบบ</button>
+      </div>
+    </aside>
+
+    <main class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="icon-button mobile-menu" id="menuToggle" aria-label="เปิดเมนู"><i class="bi bi-list"></i></button>
+          <div class="breadcrumb">Workspace <i class="bi bi-chevron-right"></i> <b id="pageTitle">ภาพรวม</b></div>
+        </div>
+        <div class="topbar-right">
+          <span class="today-label" id="today"></span>
+          <button class="icon-button theme-toggle" id="themeToggle" aria-label="สลับธีม"><i class="bi bi-moon-stars"></i></button>
+          <div class="user-chip"><span class="avatar">AD</span><span><b>Administrator</b><small>ผู้ดูแลระบบ</small></span></div>
+        </div>
+      </header>
+
+      <!-- DASHBOARD -->
+      <section class="page active" id="dashboard">
+        <div class="page-heading">
+          <div><span class="eyebrow">OVERVIEW</span><h1>ภาพรวมคลังสินค้า</h1><p>ยินดีต้อนรับกลับมา นี่คือสถานะคลังสินค้าของคุณ</p></div>
+          <button class="btn btn-primary" id="quickAdd"><i class="bi bi-plus-lg"></i> เพิ่มสินค้า</button>
+        </div>
+        <div class="stats-grid">
+          <article class="stat-card"><div class="stat-top"><span class="stat-icon blue"><i class="bi bi-box-seam"></i></span><span class="stat-caption">รายการทั้งหมด</span></div><h2 id="totalProducts">0</h2><p>ชนิดสินค้าในระบบ</p></article>
+          <article class="stat-card"><div class="stat-top"><span class="stat-icon violet"><i class="bi bi-stack"></i></span><span class="stat-caption">สินค้าคงเหลือ</span></div><h2 id="totalUnits">0</h2><p>หน่วยในคลังทั้งหมด</p></article>
+          <article class="stat-card"><div class="stat-top"><span class="stat-icon amber"><i class="bi bi-exclamation-circle"></i></span><span class="stat-caption">สินค้าใกล้หมด</span></div><h2 id="lowProducts">0</h2><p>รายการที่ต้องตรวจสอบ</p></article>
+          <article class="stat-card"><div class="stat-top"><span class="stat-icon green"><i class="bi bi-wallet2"></i></span><span class="stat-caption">มูลค่าคลังสินค้า</span></div><h2 class="value-number" id="totalValue">฿0</h2><p>คำนวณจากราคาทุน</p></article>
+        </div>
+        <div class="dashboard-grid">
+          <article class="panel chart-panel">
+            <div class="panel-heading"><div><h3>ภาพรวมตามหมวดหมู่</h3><p>สัดส่วนจำนวนสินค้าแต่ละประเภท</p></div><span class="panel-icon"><i class="bi bi-pie-chart"></i></span></div>
+            <div class="category-chart-wrap"><div class="donut-chart" id="categoryDonut"><div class="donut-center"><b id="categoryTotal">0</b><small>รายการ</small></div></div><div class="chart-legend" id="categoryLegend"></div></div>
+          </article>
+          <article class="panel chart-panel">
+            <div class="panel-heading"><div><h3>การเคลื่อนไหวสต็อก</h3><p>จำนวนรับเข้าและเบิกออก 7 รายการล่าสุด</p></div><span class="panel-icon"><i class="bi bi-bar-chart"></i></span></div>
+            <div class="movement-chart" id="movementChart"></div>
+            <div class="chart-key"><span><i class="key-in"></i> รับเข้า</span><span><i class="key-out"></i> เบิกออก</span></div>
+          </article>
+        </div>
+        <div class="panel">
+          <div class="panel-heading"><div><h3>สินค้าใกล้หมด</h3><p>รายการสินค้าที่ถึงจุดแจ้งเตือนหรือต่ำกว่า</p></div><button class="text-button" data-go="products">ดูสินค้าทั้งหมด <i class="bi bi-arrow-right"></i></button></div>
+          <div class="table-wrap"><table><thead><tr><th>สินค้า</th><th>รหัสสินค้า</th><th>หมวดหมู่</th><th>คงเหลือ</th><th>สถานะ</th></tr></thead><tbody id="lowStockTable"></tbody></table></div>
+        </div>
+        <div class="panel">
+          <div class="panel-heading"><div><h3>กิจกรรมล่าสุด</h3><p>ประวัติการรับเข้าและเบิกออก</p></div><button class="text-button" data-go="movements">ดูทั้งหมด <i class="bi bi-arrow-right"></i></button></div>
+          <div id="recentActivity" class="activity-list"></div>
+        </div>
+      </section>
+
+      <!-- PRODUCTS -->
+      <section class="page" id="products">
+        <div class="page-heading"><div><span class="eyebrow">PRODUCT MANAGEMENT</span><h1>จัดการสินค้า</h1><p>เพิ่ม แก้ไข ลบ และค้นหาสินค้าในคลัง</p></div><button class="btn btn-primary" id="addProduct"><i class="bi bi-plus-lg"></i> เพิ่มสินค้าใหม่</button></div>
+        <div class="panel">
+          <div class="toolbar"><div class="search-box"><i class="bi bi-search"></i><input type="search" id="searchInput" placeholder="ค้นหาชื่อสินค้า หรือรหัสสินค้า..."></div><select id="categoryFilter"><option value="">ทุกหมวดหมู่</option></select><select id="statusFilter"><option value="">ทุกสถานะ</option><option value="normal">ปกติ</option><option value="low">ใกล้หมด</option><option value="out">หมดสต็อก</option></select></div>
+          <div class="table-wrap"><table><thead><tr><th>สินค้า</th><th>รหัสสินค้า</th><th>หมวดหมู่</th><th>ราคาทุน</th><th>จำนวน</th><th>สถานะ</th><th>จัดการ</th></tr></thead><tbody id="productTable"></tbody></table></div>
+          <div class="table-footer" id="productCount"></div>
+        </div>
+      </section>
+
+      <!-- MOVEMENTS -->
+      <section class="page" id="movements">
+        <div class="page-heading"><div><span class="eyebrow">STOCK MOVEMENT</span><h1>รับเข้า / เบิกออก</h1><p>บันทึกและตรวจสอบการเปลี่ยนแปลงจำนวนสินค้าในคลัง</p></div></div>
+        <div class="movement-layout">
+          <div class="panel movement-form-panel"><div class="panel-heading"><div><h3>บันทึกรายการสต็อก</h3><p>กรอกข้อมูลเพื่อปรับปรุงจำนวนสินค้า</p></div></div>
+            <form id="movementForm">
+              <label>ประเภทการทำรายการ</label><div class="radio-cards"><label class="radio-card"><input type="radio" name="type" value="in" checked><span><i class="bi bi-box-arrow-in-down"></i> รับสินค้าเข้า</span></label><label class="radio-card"><input type="radio" name="type" value="out"><span><i class="bi bi-box-arrow-up"></i> เบิกสินค้าออก</span></label></div>
+              <label for="movementProduct">สินค้า</label><select id="movementProduct" required><option value="">เลือกสินค้า</option></select>
+              <label for="movementQty">จำนวน</label><input type="number" id="movementQty" min="1" step="1" required placeholder="ระบุจำนวนสินค้า">
+              <label for="movementNote">หมายเหตุ</label><textarea id="movementNote" rows="3" placeholder="ระบุหมายเหตุเพิ่มเติม (ถ้ามี)"></textarea>
+              <button class="btn btn-primary btn-block" type="submit">บันทึกรายการ <i class="bi bi-check2"></i></button>
+            </form>
+          </div>
+          <div class="panel"><div class="panel-heading"><div><h3>ประวัติการเคลื่อนไหว</h3><p>รายการทั้งหมดเรียงจากล่าสุด</p></div></div><div id="movementHistory" class="activity-list"></div></div>
+        </div>
+      </section>
+      <footer>IT STOCK MANAGER <span>ระบบจัดการคลังสินค้าและอุปกรณ์ไอที · 2026</span></footer>
+    </main>
+  </div>
+
+  <!-- PRODUCT MODAL -->
+  <div class="modal-backdrop" id="productModal">
+    <div class="modal-card">
+      <div class="modal-heading"><div><span class="eyebrow">PRODUCT DETAILS</span><h2 id="modalTitle">เพิ่มสินค้าใหม่</h2></div><button class="icon-button" id="closeModal" type="button" aria-label="ปิด"><i class="bi bi-x-lg"></i></button></div>
+      <form id="productForm">
+        <input type="hidden" id="editId">
+        <div class="form-grid">
+          <div><label for="productCode">รหัสสินค้า *</label><input type="text" id="productCode" required placeholder="เช่น IT-001"></div>
+          <div><label for="productName">ชื่อสินค้า *</label><input type="text" id="productName" required placeholder="ชื่อสินค้า"></div>
+          <div><label for="productCategory">หมวดหมู่ *</label><select id="productCategory" required><option value="">เลือกหมวดหมู่</option><option>คอมพิวเตอร์</option><option>อุปกรณ์จัดเก็บข้อมูล</option><option>อุปกรณ์เครือข่าย</option><option>อุปกรณ์ต่อพ่วง</option><option>อุปกรณ์เสริม</option></select></div>
+          <div><label for="productPrice">ราคาทุน (บาท) *</label><input type="number" id="productPrice" min="0" step="0.01" required></div>
+          <div><label for="productQty">จำนวนคงเหลือ *</label><input type="number" id="productQty" min="0" step="1" required></div>
+          <div><label for="productMin">แจ้งเตือนเมื่อเหลือ</label><input type="number" id="productMin" min="0" step="1" value="5" required></div>
+          <div class="form-span"><label for="productImage">URL รูปภาพสินค้า (ไม่บังคับ)</label><input type="url" id="productImage" placeholder="https://example.com/product.jpg"></div>
+          <div class="form-span"><label for="productDescription">รายละเอียดสินค้า</label><textarea id="productDescription" rows="3" placeholder="รายละเอียดเพิ่มเติม"></textarea></div>
+        </div>
+        <div class="modal-actions"><button type="button" class="btn btn-outline" id="cancelModal">ยกเลิก</button><button type="submit" class="btn btn-primary"><i class="bi bi-save"></i> บันทึกข้อมูล</button></div>
+      </form>
+    </div>
+  </div>
+  <!-- PRODUCT DETAIL MODAL -->
+  <div class="modal-backdrop detail-backdrop" id="detailModal" aria-hidden="true">
+    <section class="detail-card" role="dialog" aria-modal="true" aria-labelledby="detailName">
+      <header class="detail-heading"><div><span class="eyebrow">PRODUCT INFORMATION</span><h2 id="detailName">รายละเอียดสินค้า</h2></div><button class="icon-button" id="closeDetail" type="button" aria-label="ปิด"><i class="bi bi-x-lg"></i></button></header>
+      <div class="detail-layout">
+        <div class="detail-gallery"><div class="detail-main-image"><img id="detailMainImage" src="" alt="ภาพสินค้า"></div><div class="detail-thumbnails" id="detailThumbnails"></div></div>
+        <div class="detail-info"><div class="detail-tags"><span id="detailCode"></span><span id="detailStatus"></span></div><h3 id="detailProductName"></h3><p class="detail-description" id="detailDescription"></p>
+          <div class="detail-price" id="detailPrice"></div>
+          <div class="detail-spec-grid"><div><small>หมวดหมู่</small><b id="detailCategory"></b></div><div><small>คงเหลือในคลัง</small><b id="detailQty"></b></div><div><small>แจ้งเตือนเมื่อเหลือ</small><b id="detailMin"></b></div><div><small>มูลค่ารวมในคลัง</small><b id="detailValue"></b></div></div>
+          <div class="detail-actions"><button class="btn btn-outline" id="detailCloseBtn" type="button">ปิดหน้าต่าง</button><button class="btn btn-primary" id="detailEditBtn" type="button"><i class="bi bi-pencil"></i> แก้ไขสินค้า</button></div>
+        </div>
+      </div>
+    </section>
+  </div>
+  <div id="toast" class="toast" role="status"></div>
+  <script src="script.js"></script>
+</body>
+</html>
