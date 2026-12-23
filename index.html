@@ -47,7 +47,16 @@
         <button class="nav-link" data-page="movements"><i class="bi bi-arrow-left-right"></i><span>รับเข้า / เบิกออก</span></button>
       </nav>
       <div class="sidebar-bottom">
-        <div class="storage-status"><span class="status-dot"></span><div><b>Local Storage</b><small>บันทึกข้อมูลในเบราว์เซอร์</small></div></div>
+        <div class="storage-status" id="storageStatus" data-mode="unknown" role="status" aria-live="polite">
+          <span class="status-dot"></span>
+          <div><b id="storageStatusTitle">กำลังตรวจสอบ</b><small id="storageStatusDetail">กำลังเชื่อมต่อฐานข้อมูล</small></div>
+        </div>
+        <div class="data-tools">
+          <button type="button" class="data-tool-button" id="exportJson"><i class="bi bi-download"></i> ส่งออก JSON</button>
+          <button type="button" class="data-tool-button" id="importJson"><i class="bi bi-upload"></i> นำเข้า JSON</button>
+          <input type="file" id="importJsonFile" accept="application/json,.json" hidden>
+          <button type="button" class="data-tool-button hidden" id="syncLocal"><i class="bi bi-cloud-upload"></i> ซิงก์ข้อมูลในเครื่อง</button>
+        </div>
         <button class="logout-link" id="logoutBtn"><i class="bi bi-box-arrow-left"></i> ออกจากระบบ</button>
       </div>
     </aside>

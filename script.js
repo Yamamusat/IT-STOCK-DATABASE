@@ -1,29 +1,14 @@
-const STORAGE_KEY = "it_stock_products";
-const MOVEMENT_KEY = "it_stock_movements";
+const API_URL = "https://script.google.com/macros/s/AKfycbzPR_1IFLYGgVXJ1fThC5N2tA-PAw50PEWANVcQthbQvzCpWcYC0yPKRyDtYotAgKabjA/exec";
 const THEME_KEY = "it_stock_theme";
 const AUTH_KEY = "it_stock_demo_auth";
+const LOCAL_DATA_KEY = "it_stock_local_backup";
 
 const placeholderImage = "https://placehold.co/96x96/eef3fb/6b83a8?text=IT";
-const initialProducts = [
-  {id:1,code:"IT-001",name:"Notebook Lenovo IdeaPad",category:"คอมพิวเตอร์",price:18500,qty:8,min:3,description:"โน้ตบุ๊กสำหรับทำงาน",image:"https://images.unsplash.com/photo-149 laptop?auto=format&fit=crop&w=160&q=80".replace("149 laptop","1496181133206-80ce9b88a853")},
-  {id:2,code:"IT-002",name:"Mouse Logitech M331",category:"อุปกรณ์ต่อพ่วง",price:390,qty:4,min:5,description:"เมาส์ไร้สาย",image:"https://images.unsplash.com/photo-1527814050087-3793815479db?auto=format&fit=crop&w=160&q=80"},
-  {id:3,code:"IT-003",name:"SSD Kingston 1TB",category:"อุปกรณ์จัดเก็บข้อมูล",price:2190,qty:12,min:4,description:"SSD 1TB",image:"https://images.unsplash.com/photo-159787 roupa?auto=format&fit=crop&w=160&q=80".replace("159787 roupa","1597872200969-2b65d6bd5f5f")},
-  {id:4,code:"IT-004",name:"Router TP-Link",category:"อุปกรณ์เครือข่าย",price:1590,qty:2,min:3,description:"Router Wi-Fi",image:"https://images.unsplash.com/photo-1606904825846-647eb07f5be2?auto=format&fit=crop&w=160&q=80"},
-  {id:5,code:"IT-005",name:"Mechanical Keyboard",category:"อุปกรณ์ต่อพ่วง",price:1290,qty:15,min:5,description:"คีย์บอร์ด Mechanical",image:"https://images.unsplash.com/photo-1587829741301-dc798b83add3?auto=format&fit=crop&w=160&q=80"}
-];
 
-function loadData(key, fallback) {
-  try {
-    const raw = localStorage.getItem(key);
-    return raw === null ? structuredClone(fallback) : JSON.parse(raw);
-  } catch {
-    return structuredClone(fallback);
-  }
-}
-let products = loadData(STORAGE_KEY, initialProducts);
-let movements = loadData(MOVEMENT_KEY, []);
-if (!Array.isArray(products)) products = structuredClone(initialProducts);
-if (!Array.isArray(movements)) movements = [];
+let products = [];
+let movements = [];
+let dataMode = "unknown";
+let hasUnsyncedLocalData = false;
 
 const $ = id => document.getElementById(id);
 const escapeHTML = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[c]));
@@ -34,14 +19,222 @@ const statusBadge = product => {
   const labels = {normal:"ปกติ",low:"ใกล้หมด",out:"หมดสต็อก"};
   return `<span class="status ${status}">${labels[status]}</span>`;
 };
-function saveData() {
+async function apiCall(action, data = {}) {
+  let response;
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(products));
-    localStorage.setItem(MOVEMENT_KEY, JSON.stringify(movements));
+    response = await fetch(API_URL, {
+      method: "POST",
+      body: JSON.stringify({ action, ...data })
+    });
   } catch {
-    showToast("ไม่สามารถบันทึกข้อมูลได้ พื้นที่จัดเก็บอาจเต็ม");
+    const error = new Error("เชื่อมต่อ Google Sheets ไม่ได้");
+    error.isNetworkError = true;
+    throw error;
+  }
+
+  if (!response.ok) {
+    const error = new Error(`Google Apps Script ตอบกลับผิดพลาด (${response.status})`);
+    error.isNetworkError = response.status >= 500;
+    throw error;
+  }
+
+  let result;
+  try {
+    result = await response.json();
+  } catch {
+    const error = new Error("อ่านข้อมูลตอบกลับจาก Google Apps Script ไม่ได้");
+    error.isNetworkError = true;
+    throw error;
+  }
+
+  if (!result.success) {
+    throw new Error(result.message || "เกิดข้อผิดพลาด");
+  }
+
+  return result.data;
+}
+
+function setDataMode(mode, pending = hasUnsyncedLocalData) {
+  dataMode = mode;
+  hasUnsyncedLocalData = pending;
+  const status = $("storageStatus");
+  status.dataset.mode = mode;
+  $("storageStatusTitle").textContent = mode === "sheets"
+    ? "เชื่อมต่อ Google Sheets"
+    : mode === "local"
+      ? "ใช้ข้อมูลในเครื่อง"
+      : "ยังไม่เชื่อมต่อ";
+  $("storageStatusDetail").textContent = mode === "sheets"
+    ? "บันทึกข้อมูลออนไลน์แล้ว"
+    : mode === "local"
+      ? pending ? "มีข้อมูลรอซิงก์กับ Sheets" : "ใช้งานสำเนาในเครื่อง"
+      : "กำลังตรวจสอบฐานข้อมูล";
+  $("syncLocal").classList.toggle("hidden", mode !== "local");
+  $("syncLocal").innerHTML = pending
+    ? '<i class="bi bi-cloud-upload"></i> ซิงก์ข้อมูลในเครื่อง'
+    : '<i class="bi bi-arrow-repeat"></i> ลองเชื่อมต่อ Sheets';
+}
+
+function persistLocalSnapshot(pending = hasUnsyncedLocalData) {
+  try {
+    localStorage.setItem(LOCAL_DATA_KEY, JSON.stringify({
+      products,
+      movements,
+      pendingSync: pending
+    }));
+    return true;
+  } catch (error) {
+    console.error("Could not save local inventory backup:", error);
+    showToast("บันทึกสำเนาในเครื่องไม่สำเร็จ");
+    return false;
   }
 }
+
+function readLocalSnapshot() {
+  const raw = localStorage.getItem(LOCAL_DATA_KEY);
+  if (!raw) return null;
+
+  const snapshot = JSON.parse(raw);
+  if (!snapshot || !Array.isArray(snapshot.products) || !Array.isArray(snapshot.movements)) {
+    throw new Error("ไฟล์สำรองในเครื่องมีรูปแบบไม่ถูกต้อง");
+  }
+  return snapshot;
+}
+
+function activateLocalMode(pending = hasUnsyncedLocalData) {
+  setDataMode("local", pending);
+  persistLocalSnapshot(pending);
+  renderAll();
+}
+
+async function loadFromSheets() {
+  const data = await apiCall("load");
+  if (!data || !Array.isArray(data.products) || !Array.isArray(data.movements)) {
+    throw new Error("ข้อมูลที่ได้รับจาก Google Sheets ไม่ถูกต้อง");
+  }
+  products = data.products;
+  movements = data.movements;
+  setDataMode("sheets", false);
+  persistLocalSnapshot(false);
+  renderAll();
+}
+
+function createLocalId() {
+  return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function createUniqueProductId() {
+  let id;
+  do {
+    id = createLocalId();
+  } while (products.some(product => String(product.id) === id));
+  return id;
+}
+
+async function saveChange(action, payload, applyLocally) {
+  if (dataMode === "sheets") {
+    try {
+      await apiCall(action, payload);
+    } catch (error) {
+      if (!error.isNetworkError) throw error;
+      applyLocally();
+      activateLocalMode(true);
+      return "local";
+    }
+
+    try {
+      await loadFromSheets();
+      return "sheets";
+    } catch (error) {
+      if (!error.isNetworkError) throw error;
+      applyLocally();
+      setDataMode("local", false);
+      persistLocalSnapshot(false);
+      renderAll();
+      return "sheets-updated";
+    }
+  }
+
+  applyLocally();
+  activateLocalMode(true);
+  return "local";
+}
+
+function normalizeImportData(data) {
+  if (!data || !Array.isArray(data.products) || !Array.isArray(data.movements)) {
+    throw new Error("ไฟล์ JSON ต้องมี products และ movements เป็นรายการ");
+  }
+
+  const importedProducts = data.products.map((product, index) => {
+    if (!product || typeof product !== "object") {
+      throw new Error(`ข้อมูลสินค้าแถว ${index + 1} ใน JSON ไม่ถูกต้อง`);
+    }
+    const price = Number(product.price);
+    const qty = Number(product.qty);
+    const min = Number(product.min);
+    if (!String(product.code || "").trim() || !String(product.name || "").trim() ||
+        !Number.isFinite(price) || price < 0 || !Number.isInteger(qty) || qty < 0 ||
+        !Number.isInteger(min) || min < 0) {
+      throw new Error(`ข้อมูลสินค้าแถว ${index + 1} ใน JSON ไม่ถูกต้อง`);
+    }
+    return {
+      id: String(product.id || createLocalId()),
+      code: String(product.code).trim(),
+      name: String(product.name).trim(),
+      category: String(product.category || ""),
+      price,
+      qty,
+      min,
+      description: String(product.description || ""),
+      image: String(product.image || "")
+    };
+  });
+
+  const codes = importedProducts.map(product => product.code.toLowerCase());
+  if (new Set(codes).size !== codes.length) throw new Error("ไฟล์ JSON มีรหัสสินค้าซ้ำกัน");
+
+  const importedMovements = data.movements.map((movement, index) => {
+    if (!movement || typeof movement !== "object") {
+      throw new Error(`ประวัติการเคลื่อนไหวแถว ${index + 1} ใน JSON ไม่ถูกต้อง`);
+    }
+    const qty = Number(movement.qty);
+    if (!["in", "out"].includes(movement.type) ||
+        !Number.isInteger(qty) || qty < 1) {
+      throw new Error(`ประวัติการเคลื่อนไหวแถว ${index + 1} ใน JSON ไม่ถูกต้อง`);
+    }
+    return {
+      id: String(movement.id || createLocalId()),
+      productId: String(movement.productId || ""),
+      name: String(movement.name || ""),
+      type: movement.type,
+      qty,
+      note: String(movement.note || ""),
+      date: String(movement.date || "")
+    };
+  });
+
+  return { products: importedProducts, movements: importedMovements };
+}
+
+function setInventoryData(data) {
+  products = data.products;
+  movements = data.movements;
+}
+
+let connectionMonitor = null;
+async function checkSheetsConnection() {
+  if (dataMode !== "sheets") return;
+  try {
+    const response = await fetch(API_URL);
+    if (!response.ok) throw new Error("Google Sheets is unavailable");
+    const result = await response.json();
+    if (!result.success) throw new Error("Google Sheets is unavailable");
+  } catch {
+    setDataMode("local", false);
+    persistLocalSnapshot(false);
+  }
+}
+
 function showToast(message) {
   const toast = $("toast");
   toast.textContent = message;
@@ -202,14 +395,20 @@ function openModal(product=null) {
 }
 function closeModal(){modal.classList.remove("show");}
 
-$("productForm").addEventListener("submit",event=>{
+$("productForm").addEventListener("submit",async event=>{
   event.preventDefault();
+  const form = event.currentTarget;
+  if (form.dataset.submitting === "true") return;
+
   const id = $("editId").value;
   const code = $("productCode").value.trim();
   const duplicate = products.some(p=>p.code.toLowerCase()===code.toLowerCase() && String(p.id)!==id);
   if(duplicate) return showToast("รหัสสินค้านี้มีอยู่แล้ว");
+  if(id && !products.some(product=>String(product.id)===id)) {
+    return showToast("ไม่พบสินค้าที่ต้องการแก้ไข");
+  }
   const product = {
-    id:id?Number(id):Date.now(), code,
+    id:id || createUniqueProductId(), code,
     name:$("productName").value.trim(),
     category:$("productCategory").value,
     price:Number($("productPrice").value),
@@ -219,48 +418,104 @@ $("productForm").addEventListener("submit",event=>{
     description:$("productDescription").value.trim()
   };
   if(!product.name || !product.code || product.price<0 || product.qty<0 || product.min<0) return showToast("กรุณาตรวจสอบข้อมูลให้ถูกต้อง");
-  if(id){
-    const index=products.findIndex(p=>String(p.id)===id);
-    if(index!==-1) products[index]=product;
-    showToast("แก้ไขข้อมูลสินค้าเรียบร้อย");
-  }else{
-    products.unshift(product);
-    showToast("เพิ่มสินค้าเรียบร้อย");
+  const submitButton = form.querySelector('button[type="submit"]');
+  const submitLabel = submitButton.innerHTML;
+  form.dataset.submitting = "true";
+  submitButton.disabled = true;
+  submitButton.textContent = "กำลังบันทึก...";
+  try {
+    const result = await saveChange("saveProduct", { product, create: !id }, () => {
+      const index = products.findIndex(item => String(item.id) === String(product.id));
+      if (index >= 0) products[index] = product;
+      else products.unshift(product);
+    });
+    closeModal();
+    showToast(result === "local"
+      ? "บันทึกในเครื่องแล้ว รอซิงก์กับ Google Sheets"
+      : id ? "แก้ไขข้อมูลสินค้าเรียบร้อย" : "เพิ่มสินค้าเรียบร้อย");
+  } catch (error) {
+    showToast(error.message);
+  } finally {
+    form.dataset.submitting = "false";
+    submitButton.disabled = false;
+    submitButton.innerHTML = submitLabel;
   }
-  saveData();renderAll();closeModal();
 });
 
-$("productTable").addEventListener("click",event=>{
+$("productTable").addEventListener("click",async event=>{
   const detail=event.target.closest("[data-detail]");
   const edit=event.target.closest("[data-edit]");
   const del=event.target.closest("[data-delete]");
-  if(detail){const product=products.find(p=>p.id===Number(detail.dataset.detail));openDetail(product);return;}
+  if(detail){const product=products.find(p=>String(p.id)===detail.dataset.detail);openDetail(product);return;}
   if(edit){
-    const product=products.find(p=>p.id===Number(edit.dataset.edit));
+    const product=products.find(p=>String(p.id)===edit.dataset.edit);
     if(product) openModal(product);
   }
   if(del){
-    const product=products.find(p=>p.id===Number(del.dataset.delete));
+    const product=products.find(p=>String(p.id)===del.dataset.delete);
     if(product && confirm(`ต้องการลบ ${product.name} หรือไม่?`)){
-      products=products.filter(p=>p.id!==product.id);
-      saveData();renderAll();showToast("ลบสินค้าเรียบร้อย");
+      try {
+        const result = await saveChange("deleteProduct", { id: product.id }, () => {
+          products = products.filter(item => String(item.id) !== String(product.id));
+        });
+        showToast(result === "local"
+          ? "ลบในเครื่องแล้ว รอซิงก์กับ Google Sheets"
+          : "ลบสินค้าเรียบร้อย");
+      } catch (error) {
+        showToast(error.message);
+      }
     }
   }
 });
 
-$("movementForm").addEventListener("submit",event=>{
+$("movementForm").addEventListener("submit",async event=>{
   event.preventDefault();
-  const id=Number($("movementProduct").value);
+  const form = event.currentTarget;
+  if (form.dataset.submitting === "true") return;
+
+  const id=$("movementProduct").value;
   const qty=Number($("movementQty").value);
   const type=document.querySelector('input[name="type"]:checked').value;
   const note=$("movementNote").value.trim();
-  const product=products.find(p=>p.id===id);
+  const product=products.find(p=>String(p.id)===id);
   if(!product) return showToast("กรุณาเลือกสินค้า");
   if(!Number.isInteger(qty)||qty<1) return showToast("กรุณาระบุจำนวนให้ถูกต้อง");
   if(type==="out" && qty>product.qty) return showToast("สินค้าในคลังมีไม่เพียงพอ");
-  product.qty += type==="in" ? qty : -qty;
-  movements.unshift({id:Date.now(),name:product.name,type,qty,note,date:new Date().toLocaleString("th-TH")});
-  saveData();renderAll();event.target.reset();showToast(type==="in"?"รับสินค้าเข้าเรียบร้อย":"เบิกสินค้าออกเรียบร้อย");
+  const submitButton = form.querySelector('button[type="submit"]');
+  const submitLabel = submitButton.innerHTML;
+  const requestId = createLocalId();
+  form.dataset.submitting = "true";
+  submitButton.disabled = true;
+  submitButton.textContent = "กำลังบันทึก...";
+  try {
+    const result = await saveChange("movement", { productId: id, qty, type, note, requestId }, () => {
+      const localProduct = products.find(item => String(item.id) === id);
+      if (!localProduct) throw new Error("ไม่พบสินค้าในข้อมูลเครื่อง");
+      if (type === "out" && qty > localProduct.qty) {
+        throw new Error("สินค้าในคลังมีไม่เพียงพอ");
+      }
+      localProduct.qty += type === "in" ? qty : -qty;
+      movements.unshift({
+        id: requestId,
+        productId: id,
+        name: localProduct.name,
+        type,
+        qty,
+        note,
+        date: new Date().toLocaleString("th-TH")
+      });
+    });
+    event.target.reset();
+    showToast(result === "local"
+      ? "บันทึกในเครื่องแล้ว รอซิงก์กับ Google Sheets"
+      : type==="in"?"รับสินค้าเข้าเรียบร้อย":"เบิกสินค้าออกเรียบร้อย");
+  } catch (error) {
+    showToast(error.message);
+  } finally {
+    form.dataset.submitting = "false";
+    submitButton.disabled = false;
+    submitButton.innerHTML = submitLabel;
+  }
 });
 
 function showPage(page) {
@@ -292,28 +547,193 @@ function applyTheme(theme) {
 applyTheme(localStorage.getItem(THEME_KEY) || "light");
 $("themeToggle").addEventListener("click",()=>applyTheme(document.documentElement.dataset.theme==="dark"?"light":"dark"));
 
+function downloadJsonBackup() {
+  const backup = {
+    format: "it-stock-manager",
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    products,
+    movements
+  };
+  const url = URL.createObjectURL(new Blob(
+    [JSON.stringify(backup, null, 2)],
+    { type: "application/json" }
+  ));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `it-stock-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
+async function importJsonBackup(file) {
+  const parsed = JSON.parse(await file.text());
+  const imported = normalizeImportData(parsed);
+
+  if (dataMode === "sheets") {
+    try {
+      await apiCall("importData", { data: imported });
+    } catch (error) {
+      if (!error.isNetworkError) throw error;
+      setInventoryData(imported);
+      activateLocalMode(true);
+      return "local";
+    }
+
+    setInventoryData(imported);
+    try {
+      await loadFromSheets();
+      return "sheets";
+    } catch (error) {
+      if (!error.isNetworkError) throw error;
+      setDataMode("local", false);
+      persistLocalSnapshot(false);
+      renderAll();
+      return "sheets-updated";
+    }
+  }
+
+  setInventoryData(imported);
+  activateLocalMode(true);
+  return "local";
+}
+
+async function syncLocalData() {
+  if (!hasUnsyncedLocalData) {
+    try {
+      await loadFromSheets();
+      showToast("เชื่อมต่อ Google Sheets แล้ว");
+    } catch (error) {
+      showToast(error.message);
+    }
+    return;
+  }
+
+  if (!confirm("ข้อมูลในเครื่องจะเขียนทับสินค้าและประวัติทั้งหมดใน Google Sheets ต้องการดำเนินการหรือไม่?")) {
+    return;
+  }
+
+  try {
+    await apiCall("importData", { data: { products, movements } });
+    setDataMode("local", false);
+    persistLocalSnapshot(false);
+    try {
+      await loadFromSheets();
+      showToast("ซิงก์ข้อมูลกับ Google Sheets เรียบร้อย");
+    } catch (error) {
+      if (!error.isNetworkError) throw error;
+      showToast("ส่งข้อมูลไป Sheets แล้ว แต่โหลดข้อมูลยืนยันไม่ได้");
+    }
+  } catch (error) {
+    showToast(error.message);
+  }
+}
+
+$("exportJson").addEventListener("click", downloadJsonBackup);
+$("importJson").addEventListener("click", () => $("importJsonFile").click());
+$("importJsonFile").addEventListener("change", async event => {
+  const file = event.target.files[0];
+  if (!file) return;
+  const destination = dataMode === "sheets"
+    ? "สินค้าและประวัติทั้งหมดใน Google Sheets"
+    : "ข้อมูลสินค้าและประวัติในเครื่อง";
+  if (!confirm(`การนำเข้าไฟล์นี้จะแทนที่${destination} ต้องการดำเนินการหรือไม่?`)) {
+    event.target.value = "";
+    return;
+  }
+  try {
+    const result = await importJsonBackup(file);
+    showToast(result === "local"
+      ? "นำเข้าในเครื่องแล้ว รอซิงก์กับ Google Sheets"
+      : "นำเข้า JSON เรียบร้อย");
+  } catch (error) {
+    showToast(error.message || "อ่านไฟล์ JSON ไม่สำเร็จ");
+  } finally {
+    event.target.value = "";
+  }
+});
+$("syncLocal").addEventListener("click", syncLocalData);
+
 function showApplication() {
   $("loginScreen").classList.add("hidden");
   $("appShell").classList.remove("hidden");
   renderAll();
+  if (!connectionMonitor) {
+    connectionMonitor = setInterval(checkSheetsConnection, 30000);
+  }
 }
-$("loginForm").addEventListener("submit",event=>{
+$("loginForm").addEventListener("submit",async event=>{
   event.preventDefault();
   const user=$("loginUser").value.trim();
   const password=$("loginPassword").value;
-  if(user==="admin" && password==="1234"){
+  try {
+    await apiCall("login", { username: user, password });
     sessionStorage.setItem(AUTH_KEY,"true");
     $("loginError").textContent="";
+    let snapshot = null;
+    try {
+      snapshot = readLocalSnapshot();
+    } catch (error) {
+      showToast(error.message);
+    }
+    if (snapshot && snapshot.pendingSync) {
+      setInventoryData(snapshot);
+      setDataMode("local", true);
+      showApplication();
+      return;
+    }
+    try {
+      await loadFromSheets();
+    } catch (error) {
+      if (!error.isNetworkError) throw error;
+      if (!snapshot) throw new Error("เชื่อมต่อ Sheets ไม่ได้และไม่มีข้อมูลสำรองในเครื่อง");
+      setInventoryData(snapshot);
+      setDataMode("local", Boolean(snapshot.pendingSync));
+      renderAll();
+    }
     showApplication();
-  }else{
-    $("loginError").textContent="ชื่อผู้ใช้งานหรือรหัสผ่านไม่ถูกต้อง";
+  } catch (error) {
+    $("loginError").textContent=error.message;
   }
 });
 $("logoutBtn").addEventListener("click",()=>{
+  clearInterval(connectionMonitor);
+  connectionMonitor = null;
   sessionStorage.removeItem(AUTH_KEY);
   $("appShell").classList.add("hidden");
   $("loginScreen").classList.remove("hidden");
   $("loginPassword").value="";
   showPage("dashboard");
 });
-if(sessionStorage.getItem(AUTH_KEY)==="true") showApplication();
+if(sessionStorage.getItem(AUTH_KEY)==="true"){
+  let localSnapshot = null;
+  try {
+    localSnapshot = readLocalSnapshot();
+  } catch (error) {
+    $("loginError").textContent = error.message;
+  }
+  if (localSnapshot && localSnapshot.pendingSync) {
+    setInventoryData(localSnapshot);
+    setDataMode("local", true);
+    showApplication();
+  } else {
+    loadFromSheets()
+      .then(showApplication)
+      .catch(error=>{
+      if (error.isNetworkError) {
+        try {
+          if (!localSnapshot) throw new Error("ไม่มีข้อมูลสำรองในเครื่อง");
+          setInventoryData(localSnapshot);
+          setDataMode("local", Boolean(localSnapshot.pendingSync));
+          showApplication();
+          return;
+        } catch (localError) {
+          $("loginError").textContent=`${error.message}: ${localError.message}`;
+        }
+      } else {
+        $("loginError").textContent=error.message;
+      }
+      sessionStorage.removeItem(AUTH_KEY);
+    });
+  }
+}

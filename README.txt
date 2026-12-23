@@ -1,14 +1,26 @@
-https://yamamusat.github.io/IT-STOCK-DATABASE/
-
 IT Stock Manager — Minimal UI refresh
 
 วิธีใช้งาน:
 1. แตกไฟล์ ZIP
 2. เปิดโฟลเดอร์ it-stock-manager-minimal
 3. เปิด index.html ผ่านเบราว์เซอร์ หรือใช้ Live Server ใน VS Code
+4. วางโค้ดใน Code.gs ไว้ที่ Google Apps Script
+5. รัน setupDatabase() แล้ว Deploy เป็น Web app
+6. นำ Web App URL ไปใส่ใน const API_URL ที่ script.js
+7. หลังอัปเดต Code.gs ให้ Deploy เวอร์ชันใหม่เพื่อเปิดใช้การนำเข้า JSON และป้องกัน ID/รายการซ้ำ
+
+บัญชีทดลอง:
+Username: admin
+Password: 1234
 
 หมายเหตุ:
-- ระบบนี้เป็น Front-end demo ใช้ Local Storage และ Session Storage
-- Login แบบ admin/1234 เป็นเพียงตัวอย่าง ไม่ใช่ระบบยืนยันตัวตนที่ปลอดภัยสำหรับใช้งานจริง
+- ระบบข้อมูลหลักใช้ Google Sheets ผ่าน Google Apps Script
+- ปุ่มนำเข้า JSON จะแทนที่รายการสินค้าและประวัติการเคลื่อนไหวทั้งหมดใน Sheets
+- ปุ่มบันทึกจะถูกล็อกระหว่างส่งคำขอ และเซิร์ฟเวอร์ตรวจ ID สินค้าซ้ำก่อนเพิ่มข้อมูล
+- เมื่อ Sheets ออฟไลน์ ระบบใช้สำเนาใน Local Storage; กดซิงก์เพื่อเขียนข้อมูลในเครื่องทับ Sheets หลังยืนยัน
+- การ Login ยังต้องเชื่อมต่อ Sheets; โหมดในเครื่องใช้ได้เมื่อมี Session ที่ Login แล้วและมีข้อมูลสำรอง
+- ส่งออก JSON จะดาวน์โหลดทั้งสินค้าและประวัติการเคลื่อนไหวที่กำลังแสดง
+- Session Storage ใช้จำสถานะหน้า Login ชั่วคราว ส่วนธีมและสำรองข้อมูลใช้ Local Storage
+- Login เป็นตัวอย่าง ไม่ใช่ระบบยืนยันตัวตนที่ปลอดภัยสำหรับใช้งานจริง
+- Web App ที่เปิดสิทธิ์ Anyone ไม่มีการตรวจ Session ฝั่งเซิร์ฟเวอร์; ผู้ที่มี URL อาจเรียก API และแทนที่ข้อมูลได้ อย่าใช้กับข้อมูลจริงหรือข้อมูลสำคัญ
 - รูปภาพสินค้าใช้ URL ภายนอก หากไม่โหลดจะแสดงภาพ placeholder
-- ข้อมูลสินค้าเดิมที่มี STORAGE_KEY = it_stock_products และ MOVEMENT_KEY = it_stock_movements จะถูกนำมาใช้ต่อ
