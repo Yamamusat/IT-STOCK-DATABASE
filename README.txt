@@ -9,10 +9,6 @@ IT Stock Manager — Minimal UI refresh
 6. นำ Web App URL ไปใส่ใน const API_URL ที่ script.js
 7. หลังอัปเดต Code.gs ให้ Deploy เวอร์ชันใหม่เพื่อเปิดใช้การนำเข้า JSON และป้องกัน ID/รายการซ้ำ
 
-บัญชีทดลอง:
-Username: admin
-Password: 1234
-
 หมายเหตุ:
 - ระบบข้อมูลหลักใช้ Google Sheets ผ่าน Google Apps Script
 - ปุ่มนำเข้า JSON จะแทนที่รายการสินค้าและประวัติการเคลื่อนไหวทั้งหมดใน Sheets
